@@ -1,0 +1,36 @@
+[project]
+name = "ema-crossover-backtest"
+version = "0.1.0"
+description = "Local EMA 20 / EMA 50 crossover strategy backtester (simulation only)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "logzero>=1.7.0",
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "pyotp>=2.9.0",
+    "python-dotenv>=1.0.0",
+    "requests>=2.31.0",
+    "smartapi-python>=1.5.0",
+    "websocket-client>=1.8.0",
+    "yfinance>=0.2.50",
+]
+
+[project.scripts]
+smc-paper-trader = "paper_trader:main"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pyright]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,69 @@
+name: SMC ICT NIFTY 15m Paper Trader (10-Day Campaign)
+
+on:
+  schedule:
+    # Runs every 15 minutes Mon-Fri during NSE market hours (09:15-15:30 IST = 03:45-10:00 UTC)
+    - cron: "*/15 3-10 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      force_market_open:
+        description: "Force market open for manual test tick"
+        required: false
+        default: "false"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: smc-ict-paper-state
+  cancel-in-progress: false
+
+jobs:
+  paper-tick:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Kolkata
+      ANGELONE_API_KEY: ${{ secrets.ANGELONE_API_KEY }}
+      ANGELONE_CLIENT_ID: ${{ secrets.ANGELONE_CLIENT_ID }}
+      ANGELONE_PIN: ${{ secrets.ANGELONE_PIN }}
+      ANGELONE_TOTP_SECRET: ${{ secrets.ANGELONE_TOTP_SECRET }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Restore persisted paper-state branch
+        run: |
+          git fetch origin paper-state:paper-state || true
+          if git show-ref --verify --quiet refs/heads/paper-state; then
+            git checkout paper-state -- output/ || true
+          fi
+          mkdir -p output
+
+      - name: Set up uv & Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv sync --no-dev
+
+      - name: Run 15-minute SMC/ICT SmartAPI paper-trade tick
+        run: |
+          EXTRA_ARGS=""
+          if [ "${{ github.event.inputs.force_market_open }}" = "true" ]; then
+            EXTRA_ARGS="--force-market-open"
+          fi
+          uv run --no-dev smc-paper-trader --paper-tick --days 10 --capital 100000 $EXTRA_ARGS
+
+      - name: Persist updated paper-trade state to paper-state branch
+        run: |
+          git config user.name "smc-paper-bot"
+          git config user.email "smc-paper-bot@users.noreply.github.com"
+          git checkout --orphan tmp-state || git checkout -B tmp-state
+          git add -f output/paper_ledger.json output/paper_ticks.csv output/campaign_summary.md || true
+          if [ -f output/paper_trades.csv ]; then git add -f output/paper_trades.csv; fi
+          if ! git diff --cached --quiet; then
+            git commit -m "paper-tick: $(date +'%Y-%m-%d %H:%M:%S %Z')"
+            git push -f origin tmp-state:paper-state
+          fi
